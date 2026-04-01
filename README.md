@@ -1,4 +1,4 @@
-# ⚡ PayStream — Distributed Payment Processing System
+# PayStream — Distributed Payment Processing System
 
 A production-inspired, event-driven payment processing platform built with a polyglot microservices architecture. Simulates how fintech companies like Razorpay and Stripe handle high-throughput transactions with async processing, fraud detection, and fault tolerance.
 
@@ -209,9 +209,3 @@ paystream/
         │   └── Dashboard.jsx
         └── services/api.js
 ```
-
----
-
-## License
-
-MIT
