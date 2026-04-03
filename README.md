@@ -209,3 +209,28 @@ paystream/
         │   └── Dashboard.jsx
         └── services/api.js
 ```
+
+--- 
+
+## Architecture Trade-offs & Production Considerations
+
+### Current: Direct DB Write → Kafka Publish
+PayStream's transaction processor writes to MySQL then publishes the result 
+to Kafka as two separate operations. This works correctly under normal 
+conditions but has a failure window — if the service crashes after the MySQL 
+commit but before the Kafka publish, the payment is persisted as SUCCESS in 
+the database but the notification service never receives the result. Redis 
+remains PROCESSING indefinitely while the user has been charged.
+
+### Production: The Outbox Pattern
+In a production payment system this would be solved with the Outbox Pattern. 
+The DB write and the Kafka event are committed atomically in a single MySQL 
+transaction — one row to `transactions`, one row to an `outbox` table. A 
+separate relay process polls the outbox and publishes to Kafka, marking rows 
+as sent only after confirmed delivery. A crash at any point leaves the outbox 
+row intact — the relay replays it on restart. MySQL remains the single source 
+of truth. Split state between Redis and MySQL becomes impossible by design.
+
+This is the approach used by Stripe, Razorpay, and most production fintech 
+systems operating at scale. PayStream deliberately uses the simpler model to 
+keep the architecture readable — the trade-off is intentional.
