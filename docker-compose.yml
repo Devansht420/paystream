@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
 
   zookeeper:
@@ -21,6 +19,11 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
     networks:
       - db-net
       - api-net
@@ -42,6 +45,11 @@ services:
       MYSQL_DATABASE: paystream
     volumes:
       - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - db-net
 
@@ -49,11 +57,13 @@ services:
     build: ./payment-gateway
     ports:
       - "8000:8000"
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    depends_on: [kafka, redis]
+    env_file:
+      - ./payment-gateway/.env
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - api-net
       - db-net
@@ -62,11 +72,13 @@ services:
     build: ./notification-service
     ports:
       - "8001:8001"
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    depends_on: [kafka, redis]
+    env_file:
+      - ./notification-service/.env
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - api-net
       - db-net
@@ -75,12 +87,13 @@ services:
     build: ./transaction-processor
     ports:
       - "8080:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/paystream
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: root
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-    depends_on: [kafka, mysql]
+    env_file:
+      - ./transaction-processor/.env
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
     networks:
       - api-net
       - db-net
@@ -89,7 +102,9 @@ services:
     build: ./frontend
     ports:
       - "3000:80"
-    depends_on: [payment-gateway, transaction-processor]
+    depends_on:
+      - payment-gateway
+      - transaction-processor
     networks:
       - api-net
 

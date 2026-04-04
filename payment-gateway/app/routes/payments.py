@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
 from app.models.payment import PaymentRequest, PaymentResponse, PaymentStatusResponse, PaymentStatus
 from app.services import redis_service, kafka_producer
 import uuid
@@ -6,8 +6,11 @@ import uuid
 router = APIRouter()
 
 @router.post("/payments", response_model=PaymentResponse)
-async def initiate_payment(request: PaymentRequest):
-    cached = await redis_service.check_idempotency(request.idempotency_key)
+async def initiate_payment(
+    request: PaymentRequest,
+    idempotency_key: str = Header(..., alias="Idempotency-Key")
+):
+    cached = await redis_service.check_idempotency(idempotency_key)
     if cached:
         return PaymentResponse(**cached)
 
@@ -18,7 +21,7 @@ async def initiate_payment(request: PaymentRequest):
 
     event = {
         "payment_id": payment_id,
-        "idempotency_key": request.idempotency_key,
+        "idempotency_key": idempotency_key,
         "sender_id": request.sender_id,
         "receiver_id": request.receiver_id,
         "amount": request.amount,
@@ -30,7 +33,7 @@ async def initiate_payment(request: PaymentRequest):
     await kafka_producer.publish_payment(event)
 
     response = {"payment_id": payment_id, "status": PaymentStatus.PROCESSING, "message": "Payment is being processed."}
-    await redis_service.store_idempotency(request.idempotency_key, response)
+    await redis_service.store_idempotency(idempotency_key, response)
 
     return PaymentResponse(**response)
 

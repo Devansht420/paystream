@@ -3,20 +3,29 @@ import { getStats } from '../services/api'
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null)
+  const [fetchError, setFetchError] = useState(null)
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchStats = async () => {
       try {
         const res = await getStats()
         setStats(res.data)
+        setFetchError(null)
       } catch {
-        setStats(null)
+        setFetchError('Could not reach processor')
       }
     }
-    fetch()
-    const interval = setInterval(fetch, 5000)
+    fetchStats()
+    const interval = setInterval(fetchStats, 5000)
     return () => clearInterval(interval)
   }, [])
+
+  if (fetchError) return (
+    <div style={styles.card}>
+      <h2 style={styles.title}>Dashboard</h2>
+      <p style={styles.empty}>⚠️ {fetchError} — retrying every 5s</p>
+    </div>
+  )
 
   if (!stats) return (
     <div style={styles.card}>

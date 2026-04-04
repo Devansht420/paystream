@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { initiatePayment } from '../services/api'
 
@@ -6,17 +6,27 @@ export default function PaymentForm({ onPaymentInitiated }) {
   const [form, setForm] = useState({ sender_id: '', receiver_id: '', amount: '', note: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const idempotencyKey = useRef(uuidv4())
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!form.sender_id || !form.receiver_id || !form.amount) {
+      setError('Sender ID, Receiver ID and Amount are required.')
+      return
+    }
+    if (parseFloat(form.amount) <= 0) {
+      setError('Amount must be greater than 0.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
-      const res = await initiatePayment({ ...form, amount: parseFloat(form.amount), idempotency_key: uuidv4() })
+      const res = await initiatePayment({ ...form, amount: parseFloat(form.amount), idempotency_key: idempotencyKey.current })
       onPaymentInitiated(res.data)
       setForm({ sender_id: '', receiver_id: '', amount: '', note: '' })
+      idempotencyKey.current = uuidv4()
     } catch (err) {
       setError(err.response?.data?.detail || 'Payment failed')
     } finally {

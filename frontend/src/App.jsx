@@ -14,7 +14,7 @@ export default function App() {
     <div style={styles.root}>
       <div style={styles.container}>
         <div style={styles.header}>
-          <h1 style={styles.logo}>⚡ PayStream</h1>
+          <h1 style={styles.logo}>PayStream</h1>
           <p style={styles.sub}>Distributed Payment Processing System</p>
         </div>
         <Dashboard />
