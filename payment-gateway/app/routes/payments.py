@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Header  # pyright: ignore[reportMissingImports]
 from app.models.payment import PaymentRequest, PaymentResponse, PaymentStatusResponse, PaymentStatus
 from app.services import redis_service, kafka_producer
 import uuid
